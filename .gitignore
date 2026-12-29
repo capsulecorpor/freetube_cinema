@@ -4,4 +4,4 @@ backend/infra/.build/
 backend/infra/*.tfstate*
 backend/infra/*.tfvars
 
-**node_modules
+backend/src/node_modules
