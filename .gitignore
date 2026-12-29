@@ -1,0 +1,5 @@
+backend/src/node_modules/
+backend/infra/.terraform/
+backend/infra/.build/
+backend/infra/*.tfstate*
+backend/infra/*.tfvars
