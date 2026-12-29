@@ -1,12 +1,33 @@
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 import { DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
+import { SSMClient, GetParametersCommand } from "@aws-sdk/client-ssm";
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const ssm = new SSMClient({});
+
 const TABLE = process.env.CACHE_TABLE;
-const TMDB_KEY = process.env.TMDB_API_KEY;
-const YT_KEY = process.env.YOUTUBE_API_KEY;
 const CACHE_TTL_MS = Number(process.env.CACHE_TTL_MS || 3600000);
 const MAX_YT_LOOKUPS_PER_SYNC = 10;
+
+let cachedKeys = null;
+
+async function getApiKeys() {
+  if (cachedKeys) return cachedKeys;
+
+  const res = await ssm.send(
+    new GetParametersCommand({
+      Names: [process.env.TMDB_PARAM_NAME, process.env.YOUTUBE_PARAM_NAME],
+      WithDecryption: true,
+    })
+  );
+
+  const byName = Object.fromEntries(res.Parameters.map((p) => [p.Name, p.Value]));
+  cachedKeys = {
+    tmdbKey: byName[process.env.TMDB_PARAM_NAME],
+    youtubeKey: byName[process.env.YOUTUBE_PARAM_NAME],
+  };
+  return cachedKeys;
+}
 
 async function fetchJson(url) {
   const res = await fetch(url);
