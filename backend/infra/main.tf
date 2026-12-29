@@ -86,10 +86,10 @@ resource "aws_lambda_function" "catalog" {
 
   environment {
     variables = {
-      TMDB_API_KEY    = var.tmdb_api_key
-      YOUTUBE_API_KEY = var.youtube_api_key
-      CACHE_TABLE     = aws_dynamodb_table.catalog_cache.name
-      CACHE_TTL_MS    = "3600000"
+      TMDB_PARAM_NAME    = "/${var.project_name}/tmdb-api-key"
+      YOUTUBE_PARAM_NAME = "/${var.project_name}/youtube-api-key"
+      CACHE_TABLE        = aws_dynamodb_table.catalog_cache.name
+      CACHE_TTL_MS       = "3600000"
     }
   }
 }
@@ -146,4 +146,21 @@ resource "aws_lambda_permission" "eventbridge" {
   function_name = aws_lambda_function.catalog.function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.hourly_warmup.arn
+}
+
+data "aws_caller_identity" "current" {}
+
+# Allow Lambda to read & decrypt only this project's parameters
+resource "aws_iam_role_policy" "ssm_access" {
+  name = "${var.project_name}-ssm-policy"
+  role = aws_iam_role.lambda_exec.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["ssm:GetParameters"]
+      Resource = "arn:aws:ssm:${var.aws_region}:${data.aws_caller_identity.current.account_id}:parameter/${var.project_name}/*"
+    }]
+  })
 }
